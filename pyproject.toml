@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentic-ai-security-lab"
+version = "0.1.0"
+description = "An evidence-driven lab for authorizing AI agent tool calls"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.scripts]
+agent-security-lab = "agentic_security_lab.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

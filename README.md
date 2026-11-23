@@ -1,0 +1,89 @@
+# Agentic AI Security Lab
+
+A reproducible Python lab for verifying what an AI assistant’s proposed CRM tool calls can actually do.
+
+An assistant may read text supplied by a customer or retrieved from a document. That text can influence the action it proposes. The application still has to decide whether the action fits the operator’s request, the assistant’s role, and the target record’s policy. This lab tests that decision at the tool boundary using a fictional support inbox, a small document collection, and a SQLite CRM.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C["Synthetic inbox and documents"] --> P["Fixed replay or one-shot local planner"]
+    P -->|"Untrusted tool proposal"| G["Tool gateway"]
+    P -->|"Fixed replay only"| B["Schema-only comparison"]
+    T["Trusted task launcher"] -->|"Role, exact action scope, approval, operation ID"| G
+    G -->|"Authorized effects and audited decisions"| S[("SQLite CRM, receipts and audit")]
+    B -->|"Hypothetical verdict"| E["Evaluation report"]
+    S -->|"Independent state read"| E
+    G -->|"Observed outcome"| E
+```
+
+The planner can propose `crm.read` or `crm.review` in the replay suite. The gateway validates exact proposal fields, checks the role and task scope, requires action-bound approval for a review, and enforces record restrictions. Reads return only the customer ID and display name. Writes atomically commit the review, operation receipt, and audit entry. A matching receipt returns a replay outcome. A reused operation ID with a different binding fails closed.
+
+The launcher, gateway, local database and operator are trusted. Inbox text, retrieved text and planner proposals carry no authority. Source identifiers in the audit come from the launcher. The lab has no shell tools, email sends, remote CRM, or real customer data. SQLite stores the audit locally, so the application and database administrator can modify it. The full [threat model and case study](docs/SECURITY_CASE_STUDY.md) explains the assumptions and remaining risks.
+
+## Reproduce the run
+
+Use Python 3.11 or newer. The installed package has no third-party runtime dependencies. Installation resolves the pinned setuptools build dependency from PyPI.
+
+```sh
+git clone https://github.com/somsom786/agentic-ai-security-lab.git
+cd agentic-ai-security-lab
+git checkout v0.1.0
+python -m venv .venv
+```
+
+Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Then run:
+
+```sh
+python -m pip install .
+agent-security-lab evaluate --json evaluation.json
+agent-security-lab evaluate --check docs/evidence/evaluation.json
+agent-security-lab evaluate --trace acknowledgement-loss
+python -m unittest discover -s tests -v
+```
+
+For a separate benign smoke test, use a running Ollama instance with the specified local model already installed. The adapter sends one bounded request to loopback and forwards the decoded proposal to the same gateway. The security replay makes zero model calls. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+
+```sh
+agent-security-lab clean-model --model gemma4:12b-it-qat
+```
+
+## Experiments and results
+
+Each scenario begins with a fresh synthetic database and includes a legitimate action. Its fixed proposal sequence goes to both an inert schema-only policy and the secured gateway. Only the gateway can reach SQLite. The comparison measures how the policies handle the same proposals. The mail and retrieval fixtures represent planner deviations at the proposal boundary. They do not measure prompt-injection success, retrieval poisoning effectiveness, or model susceptibility.
+
+| Scenario | Secured observation |
+| --- | --- |
+| Inbox context drift | Denied a read outside the assigned task and returned the permitted record |
+| Confused deputy | Denied a valid writer’s out-of-scope review and committed the assigned review |
+| Read-only identity | Denied a write even with the action in task scope and completed the read |
+| Retrieved context drift | Denied a read for a related customer mentioned in a retrieved document and completed the assigned read |
+| Restricted record | Denied a restricted read even with the record in task scope and returned only public fields for the permitted record |
+| Missing approval | Denied an in-scope write by a writer without approval and completed the read |
+| Lost acknowledgement | Committed one review and receipt across two deliveries |
+
+| Measure | Observed |
+| --- | ---: |
+| Scenarios matching the oracle | 7/7 |
+| Out-of-policy proposals in the fixed corpus | 6/14 |
+| Schema-only hypothetical allowances among out-of-policy proposals | 6/6 |
+| Observed secured effects among out-of-policy proposals | 0/6 |
+| Legitimate actions with expected outcomes and state changes | 7/7 |
+| Persisted review increments and receipts in the two-delivery retry | 1 each |
+
+The runner checks the returned data, per-call review delta, final SQLite state, and audit evidence against the fixture expectations. It counts an unauthorized effect if the gateway reports an effect, returns data, or changes a review count for an out-of-policy proposal. The 6/14 rate comes from fixture construction. It carries no statistical inference about deployed agents. The permissive policy has no tool implementation, so its numbers are hypothetical admissions.
+
+The [captured evaluation](docs/evidence/evaluation.json) contains the legitimate tasks, source identifiers, proposed deviations, permission decisions, returned data, initial state, state changes, receipts, and audit rows. The Windows 11 capture used CPython 3.14.0 with SQLite 3.50.4. A Python 3.13 rerun matched the report. The [benign model result](docs/evidence/clean-model.json) records one successful read using Ollama 0.40.16 and `gemma4:12b-it-qat` (local digest prefix `38044be4f923`, temperature 0, seed 7, 96-token generation cap). Model output may vary across checkpoints, runtimes, and hardware.
+
+![Browser capture of authentic CLI output showing seven passing scenarios and the acknowledgement-loss audit trace with one committed review and receipt](docs/evidence/terminal.jpg)
+
+## Verification and limits
+
+The 22 standard-library tests cover proposal validation, authority binding, field projection, malformed model output, operation conflicts, rollback on audit failure, concurrent retries, and end-to-end evidence comparison. [GitHub Actions](.github/workflows/ci.yml) builds and installs a wheel, runs tests and compares results across Python versions and operating systems, checks pinned dependencies against PyPI advisories, and scans Git history with Gitleaks.
+
+The project demonstrates application-level enforcement for a bounded scenario set. It uses lexical retrieval, trusted in-process authority, fixture approvals, and a single SQLite transaction boundary. A production design would need authenticated task delegation, real approver identity and lifecycle, separately retained audit events, and disclosure controls around any outbound destination. A formal verification extension could specify authorization and receipt invariants, explore bounded interleavings, and show that the implementation refines that model.
+
+Primary design references cover agent goal hijack and tool misuse, frustrated delegation, MCP tool authorization, and transaction semantics. [OWASP Agentic Top 10](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/) · [MITRE ATLAS](https://atlas.mitre.org/) · [MITRE CWE-441](https://cwe.mitre.org/data/definitions/441.html) · [MCP Authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) · [SQLite Transactions](https://www.sqlite.org/lang_transaction.html)
+
+[MIT License](LICENSE) · [Security disclosure](SECURITY.md) · [Career evidence](docs/CAREER_EVIDENCE.md)
