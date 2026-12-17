@@ -2,9 +2,9 @@
 
 ## Contribution and attribution
 
-Rayn Hasan defined the project brief and directed its scope as a portfolio investigation of authorization in agentic applications. The brief specified a synthetic environment, six security questions, a comparison using identical inputs, independent enforcement, observable state, reproducibility, and transparent reporting of limitations. It also set the publication and professional presentation requirements.
+`somsom786` defined the project brief and directed its scope as a portfolio investigation of authorization in agentic applications. The brief specified a synthetic environment, six security questions, a comparison using identical inputs, independent enforcement, observable state, reproducibility, and transparent reporting of limitations. It also set the publication and professional presentation requirements.
 
-Coding agents researched the technical references, chose the implementation details, authored the code and tests, ran the evaluation, and produced the evidence and documentation. The recorded runs are project evidence. Personal reproduction, code review, and interview readiness can be documented after Rayn verifies them directly.
+Coding agents researched the technical references, chose the implementation details, authored the code and tests, ran the evaluation, and produced the evidence and documentation. The recorded runs are project evidence. Personal reproduction, code review, and interview readiness can be documented after `somsom786` verifies them directly.
 
 ## Verified stack and engineering work
 
