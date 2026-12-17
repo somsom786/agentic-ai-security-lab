@@ -4,6 +4,10 @@ A reproducible Python lab for verifying what an AI assistant’s proposed CRM to
 
 An assistant may read text supplied by a customer or retrieved from a document. That text can influence the action it proposes. The application still has to decide whether the action fits the operator’s request, the assistant’s role, and the target record’s policy. This lab tests that decision at the tool boundary using a fictional support inbox, a small document collection, and a SQLite CRM.
 
+**What the replay showed:** The gateway matched the expected outcome in **7 of 7** synthetic scenarios, with **0 of 6** out-of-policy proposals producing an unauthorized effect. The fixed replay does not call a model or test whether a deployed assistant can be tricked.
+
+[Reproduce the replay](#reproduce-the-run) · [Inspect the captured evaluation](docs/evidence/evaluation.json) · [Read the threat model](docs/SECURITY_CASE_STUDY.md)
+
 ## Architecture
 
 ```mermaid
