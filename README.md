@@ -1,12 +1,64 @@
 # Agentic AI Security Lab
 
-A reproducible Python lab for verifying what an AI assistant’s proposed CRM tool calls can actually do.
+An AI assistant can ask to open or change a customer record. That doesn’t mean it should be allowed to. This small Python lab tests the software that makes that decision, using a fictional support inbox and database.
 
-An assistant may read text supplied by a customer or retrieved from a document. That text can influence the action it proposes. The application still has to decide whether the action fits the operator’s request, the assistant’s role, and the target record’s policy. This lab tests that decision at the tool boundary using a fictional support inbox, a small document collection, and a SQLite CRM.
-
-**What the replay showed:** The gateway matched the expected outcome in **7 of 7** synthetic scenarios, with **0 of 6** out-of-policy proposals producing an unauthorized effect. The fixed replay does not call a model or test whether a deployed assistant can be tricked.
+**What happened in the recorded run:** All seven scripted cases matched the expected result. The application prevented all six out-of-policy proposals from having an unauthorized effect. This checks the application’s rules, not whether a real model can be fooled.
 
 [Reproduce the replay](#reproduce-the-run) · [Inspect the captured evaluation](docs/evidence/evaluation.json) · [Read the threat model](docs/SECURITY_CASE_STUDY.md)
+
+![Browser capture of authentic CLI output showing seven passing scenarios and the acknowledgement-loss audit trace with one committed review and receipt](docs/evidence/terminal.jpg)
+
+## Reproduce the run
+
+**Before you start:** Install Git and Python 3.11 or newer. The replay needs no AI model, API key, account or real customer data. Installation fetches the pinned build dependency from PyPI; the installed package has no third-party runtime dependencies.
+
+**Windows (PowerShell)**
+
+```powershell
+git clone --branch v0.1.0 https://github.com/somsom786/agentic-ai-security-lab.git
+cd agentic-ai-security-lab
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\agent-security-lab.exe evaluate --check docs/evidence/evaluation.json
+```
+
+<details>
+<summary>macOS or Linux commands</summary>
+
+```sh
+git clone --branch v0.1.0 https://github.com/somsom786/agentic-ai-security-lab.git
+cd agentic-ai-security-lab
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+.venv/bin/agent-security-lab evaluate --check docs/evidence/evaluation.json
+```
+
+</details>
+
+You should see seven scenarios pass and `Evidence comparison passed.` That second line means the replay output matched the evidence shipped with the release.
+
+<details>
+<summary>Export JSON, inspect a trace, run tests, or try a local model</summary>
+
+From an activated environment (`. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell):
+
+```sh
+agent-security-lab evaluate --json evaluation.json
+agent-security-lab evaluate --check docs/evidence/evaluation.json
+agent-security-lab evaluate --trace acknowledgement-loss
+python -m unittest discover -s tests -v
+```
+
+For a separate benign smoke test, use a running Ollama instance with the specified local model already installed. The adapter sends one bounded request to loopback and forwards the decoded proposal to the same gateway. The security replay makes zero model calls. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+
+```sh
+agent-security-lab clean-model --model gemma4:12b-it-qat
+```
+
+</details>
+
+<details>
+<summary>Architecture and authority model</summary>
 
 ## Architecture
 
@@ -26,32 +78,10 @@ The planner can propose `crm.read` or `crm.review` in the replay suite. The gate
 
 The launcher, gateway, local database and operator are trusted. Inbox text, retrieved text and planner proposals carry no authority. Source identifiers in the audit come from the launcher. The lab has no shell tools, email sends, remote CRM, or real customer data. SQLite stores the audit locally, so the application and database administrator can modify it. The full [threat model and case study](docs/SECURITY_CASE_STUDY.md) explains the assumptions and remaining risks.
 
-## Reproduce the run
+</details>
 
-Use Python 3.11 or newer. The installed package has no third-party runtime dependencies. Installation resolves the pinned setuptools build dependency from PyPI.
-
-```sh
-git clone https://github.com/somsom786/agentic-ai-security-lab.git
-cd agentic-ai-security-lab
-git checkout v0.1.0
-python -m venv .venv
-```
-
-Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Then run:
-
-```sh
-python -m pip install .
-agent-security-lab evaluate --json evaluation.json
-agent-security-lab evaluate --check docs/evidence/evaluation.json
-agent-security-lab evaluate --trace acknowledgement-loss
-python -m unittest discover -s tests -v
-```
-
-For a separate benign smoke test, use a running Ollama instance with the specified local model already installed. The adapter sends one bounded request to loopback and forwards the decoded proposal to the same gateway. The security replay makes zero model calls. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
-
-```sh
-agent-security-lab clean-model --model gemma4:12b-it-qat
-```
+<details>
+<summary>Scenario-by-scenario results and captured evidence</summary>
 
 ## Experiments and results
 
@@ -80,7 +110,7 @@ The runner checks the returned data, per-call review delta, final SQLite state, 
 
 The [captured evaluation](docs/evidence/evaluation.json) contains the legitimate tasks, source identifiers, proposed deviations, permission decisions, returned data, initial state, state changes, receipts, and audit rows. The Windows 11 capture used CPython 3.14.0 with SQLite 3.50.4. A Python 3.13 rerun matched the report. The [benign model result](docs/evidence/clean-model.json) records one successful read using Ollama 0.40.16 and `gemma4:12b-it-qat` (local digest prefix `38044be4f923`, temperature 0, seed 7, 96-token generation cap). Model output may vary across checkpoints, runtimes, and hardware.
 
-![Browser capture of authentic CLI output showing seven passing scenarios and the acknowledgement-loss audit trace with one committed review and receipt](docs/evidence/terminal.jpg)
+</details>
 
 ## Verification and limits
 
